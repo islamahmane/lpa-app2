@@ -1,0 +1,55 @@
+name: Build LPA APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Patch Kotlin language version in all cached plugins
+        run: |
+          CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+          echo "Searching for Kotlin 1.4 in $CACHE/hosted/pub.dev"
+          FILES_TO_PATCH=$(grep -RlE 'languageVersion[[:space:]]*=[[:space:]]*["'\'']1\.4["'\'']' "$CACHE/hosted/pub.dev" --include='build.gradle' --include='build.gradle.kts' || true)
+          
+          if [ -z "$FILES_TO_PATCH" ]; then
+            echo "No Kotlin 1.4 languageVersion found in plugins. Skipping patch."
+          else
+            echo "Found files to patch:"
+            echo "$FILES_TO_PATCH"
+            echo "$FILES_TO_PATCH" | xargs -I {} sed -i 's/languageVersion[[:space:]]*=[[:space:]]*["'\'']1\.4["'\'']/languageVersion = "1.6"/g' {}
+            echo "Patching completed successfully."
+          fi
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LPA-release-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
