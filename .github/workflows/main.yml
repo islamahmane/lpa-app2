@@ -1,13 +1,13 @@
 name: Build LPA APK
 
 on:
-  name: Build LPA APK
-
-on:
   workflow_dispatch:
   push:
     branches:
       - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,29 +21,28 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Set up Flutter
+      - name: Set up compatible Flutter SDK
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.24.5"
           channel: stable
-          cache: true
+          cache: false
+
+      - name: Verify toolchain
+        run: |
+          flutter --version
+          java -version
+          dart --version
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Patch Kotlin
-        shell: bash
-        run: |
-          find "$HOME/.pub-cache/hosted/pub.dev" \
-            -type f \
-            -name 'build.gradle' \
-            -exec sed -i \
-              -e 's/languageVersion = "1\.4"/languageVersion = "1.6"/g' \
-              -e "s/languageVersion = '1\.4'/languageVersion = '1.6'/g" \
-              {} +
+      - name: Clean previous build artifacts
+        run: flutter clean
 
-      - name: Build APK
+      - name: Build release APK
         run: flutter build apk --release
 
       - name: Upload APK
